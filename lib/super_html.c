@@ -923,6 +923,7 @@ super_serve_clear_edited_contest(struct sid_state *p)
   xfree(p->serv_langs); p->serv_langs = NULL;
 
   xfree(p->contest_start_cmd_text); p->contest_start_cmd_text = 0;
+  xfree(p->virtual_stop_cmd_text); p->virtual_stop_cmd_text = 0;
   xfree(p->stand_header_text); p->stand_header_text = 0;
   xfree(p->stand_footer_text); p->stand_footer_text = 0;
   xfree(p->stand2_header_text); p->stand2_header_text = 0;

@@ -1129,6 +1129,7 @@ super_html_read_serve(
 
   sstate->contest_start_cmd_text = do_load_file(conf_dir, global->contest_start_cmd);
   sstate->contest_stop_cmd_text = do_load_file(conf_dir, global->contest_stop_cmd);
+  sstate->virtual_stop_cmd_text = do_load_file(conf_dir, global->virtual_stop_cmd);
   sstate->stand_header_text = do_load_file(conf_dir, global->stand_header_file);
   sstate->stand_footer_text = do_load_file(conf_dir, global->stand_footer_file);
   sstate->stand2_header_text = do_load_file(conf_dir, global->stand2_header_file);

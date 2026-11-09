@@ -383,6 +383,8 @@ struct section_global_data
   unsigned char *contest_start_cmd;
   /** command to run when the contest stops */
   unsigned char *contest_stop_cmd;
+  /** command to run when a user's virtual contest stops (user ID is argv[1]) */
+  unsigned char *virtual_stop_cmd;
   /** path to the HTML file with the contest description */
   unsigned char *description_file;
   /** path to the contest plugin */

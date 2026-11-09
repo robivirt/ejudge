@@ -811,6 +811,7 @@ serve_judge_built_in_problem(
 
 void serve_invoke_start_script(serve_state_t state);
 void serve_invoke_stop_script(serve_state_t state);
+void serve_invoke_virtual_stop_script(serve_state_t state, int user_id);
 
 void serve_reset_contest(const struct contest_desc *, serve_state_t state);
 void serve_squeeze_runs(serve_state_t state);

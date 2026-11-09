@@ -506,6 +506,8 @@ super_html_commit_contest_2(
   path_t contest_start_cmd_path_2 = { 0 };
   path_t contest_stop_cmd_path = { 0 };
   path_t contest_stop_cmd_path_2 = { 0 };
+  path_t virtual_stop_cmd_path = { 0 };
+  path_t virtual_stop_cmd_path_2 = { 0 };
   path_t stand_header_path = { 0 };
   path_t stand_header_path_2 = { 0 };
   path_t stand_footer_path = { 0 };
@@ -522,7 +524,7 @@ super_html_commit_contest_2(
   path_t vmap_path_2 = { 0 };
 
   int uhf, uff, rhf, rff, thf, tff, ref;
-  int csf = 0, shf = 0, sff = 0, s2hf = 0, s2ff = 0, phf = 0, pff = 0, sf = 0, vmf = 0, cpf = 0, ihf = 0, iff = 0, tsf = 0, cwf = 0, crwf = 0, t1f = 0, t2f = 0, t3f = 0, ctf = 0;
+  int csf = 0, shf = 0, sff = 0, s2hf = 0, s2ff = 0, phf = 0, pff = 0, sf = 0, vmf = 0, cpf = 0, ihf = 0, iff = 0, tsf = 0, cwf = 0, crwf = 0, t1f = 0, t2f = 0, t3f = 0, ctf = 0, vtf = 0;
 
   path_t diff_cmdline;
   unsigned char *diff_str = 0, *vcs_str = 0;
@@ -817,6 +819,13 @@ super_html_commit_contest_2(
                               contest_stop_cmd_path,
                               contest_stop_cmd_path_2)) < 0)
       goto failed;
+    if ((vtf = save_conf_file(log_f, "virtual contest stop command script",
+                              global->virtual_stop_cmd,
+                              sstate->virtual_stop_cmd_text,
+                              conf_path,
+                              virtual_stop_cmd_path,
+                              virtual_stop_cmd_path_2)) < 0)
+      goto failed;
     if ((shf = save_conf_file(log_f, "standings HTML header file",
                               global->stand_header_file, sstate->stand_header_text,
                               conf_path,
@@ -985,7 +994,7 @@ super_html_commit_contest_2(
       users_header_path_2, users_footer_path_2, register_header_path_2, register_footer_path_2, team_header_path_2,
       team_menu_1_path_2, team_menu_2_path_2, team_menu_3_path_2, team_separator_path_2, team_footer_path_2,
       priv_header_path_2, priv_footer_path_2, copyright_path_2, welcome_path_2, reg_welcome_path_2,
-      register_email_path_2, contest_start_cmd_path_2, contest_stop_cmd_path_2, stand_header_path_2, stand_footer_path_2,
+      register_email_path_2, contest_start_cmd_path_2, contest_stop_cmd_path_2, virtual_stop_cmd_path_2, stand_header_path_2, stand_footer_path_2,
       stand2_header_path_2, stand2_footer_path_2, plog_header_path_2, plog_footer_path_2, vmap_path_2,
       serve_cfg_path_2, NULL,
     };
@@ -1024,6 +1033,10 @@ super_html_commit_contest_2(
   rename_files(log_f, csf, contest_stop_cmd_path,
                contest_stop_cmd_path_2, file_group,file_mode);
   if (ctf) chmod(contest_stop_cmd_path, 0775);
+
+  rename_files(log_f, vtf, virtual_stop_cmd_path,
+               virtual_stop_cmd_path_2, file_group, file_mode);
+  if (vtf) chmod(virtual_stop_cmd_path, 0775);
 
   rename_files(log_f, shf, stand_header_path, stand_header_path_2, file_group, file_mode);
   rename_files(log_f, sff, stand_footer_path, stand_footer_path_2, file_group, file_mode);
@@ -1130,6 +1143,7 @@ super_html_commit_contest_2(
   if (register_email_path_2[0]) unlink(register_email_path_2);
   if (contest_start_cmd_path_2[0]) unlink(contest_start_cmd_path_2);
   if (contest_stop_cmd_path_2[0]) unlink(contest_stop_cmd_path_2);
+  if (virtual_stop_cmd_path_2[0]) unlink(virtual_stop_cmd_path_2);
   if (stand_header_path_2[0]) unlink(stand_header_path_2);
   if (stand_footer_path_2[0]) unlink(stand_footer_path_2);
   if (stand2_header_path_2[0]) unlink(stand2_header_path_2);

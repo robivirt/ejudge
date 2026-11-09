@@ -350,6 +350,9 @@ prepare_unparse_global(
   if (global->contest_stop_cmd && global->contest_stop_cmd[0])
     fprintf(f, "contest_stop_cmd = \"%s\"\n",
             CARMOR(global->contest_stop_cmd));
+  if (global->virtual_stop_cmd && global->virtual_stop_cmd[0])
+    fprintf(f, "virtual_stop_cmd = \"%s\"\n",
+            CARMOR(global->virtual_stop_cmd));
   do_str(f, &ab, "description_file", global->description_file);
   fprintf(f, "\n");
 

@@ -115,6 +115,7 @@ enum
   CNTSGLOB_ejudge_checkers_dir,
   CNTSGLOB_contest_start_cmd,
   CNTSGLOB_contest_stop_cmd,
+  CNTSGLOB_virtual_stop_cmd,
   CNTSGLOB_description_file,
   CNTSGLOB_contest_plugin_file,
   CNTSGLOB_virtual_end_options,

@@ -5468,6 +5468,23 @@ serve_invoke_stop_script(serve_state_t state)
   task_Delete(tsk);
 }
 
+void
+serve_invoke_virtual_stop_script(serve_state_t state, int user_id)
+{
+  const unsigned char *cmd = state->global->virtual_stop_cmd;
+  if (!cmd || !cmd[0] || user_id <= 0) return;
+
+  tpTask tsk = task_New();
+  if (!tsk) return;
+  unsigned char user_id_arg[32];
+  snprintf(user_id_arg, sizeof(user_id_arg), "%d", user_id);
+  task_AddArg(tsk, cmd);
+  task_AddArg(tsk, user_id_arg);
+  task_SetPathAsArg0(tsk);
+  if (task_Start(tsk) >= 0) task_Wait(tsk);
+  task_Delete(tsk);
+}
+
 static unsigned char olympiad_rejudgeable_runs[RUN_STATUS_SIZE] =
 {
   [RUN_OK]               = 1,
@@ -6609,6 +6626,7 @@ handle_virtual_stop_event(
   if (run_is_virtual_legacy_mode(cs->runlog_state)) {
     serve_move_files_to_insert_run(cs, run_id);
   }
+  serve_invoke_virtual_stop_script(cs, p->user_id);
   if (cs->global->score_system == SCORE_OLYMPIAD
       && cs->global->is_virtual && cs->global->disable_virtual_auto_judge<= 0) {
     serve_event_add(cs, p->time + 1, SERVE_EVENT_JUDGE_OLYMPIAD, p->user_id, 0);

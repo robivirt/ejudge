@@ -18903,6 +18903,7 @@ unpriv_command(
     if (run_is_virtual_legacy_mode(cs->runlog_state)) {
       serve_move_files_to_insert_run(cs, run_id);
     }
+    serve_invoke_virtual_stop_script(cs, phr->user_id);
     if (global->score_system == SCORE_OLYMPIAD && global->is_virtual > 0) {
       serve_event_remove_matching(cs, 0, 0, phr->user_id);
       if (global->disable_virtual_auto_judge <= 0) {

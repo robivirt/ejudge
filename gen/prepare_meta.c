@@ -122,6 +122,7 @@ static struct meta_info_item meta_info_section_global_data_data[] =
   [CNTSGLOB_ejudge_checkers_dir] = { CNTSGLOB_ejudge_checkers_dir, 's', XSIZE(struct section_global_data, ejudge_checkers_dir), "ejudge_checkers_dir", XOFFSET(struct section_global_data, ejudge_checkers_dir) },
   [CNTSGLOB_contest_start_cmd] = { CNTSGLOB_contest_start_cmd, 's', XSIZE(struct section_global_data, contest_start_cmd), "contest_start_cmd", XOFFSET(struct section_global_data, contest_start_cmd) },
   [CNTSGLOB_contest_stop_cmd] = { CNTSGLOB_contest_stop_cmd, 's', XSIZE(struct section_global_data, contest_stop_cmd), "contest_stop_cmd", XOFFSET(struct section_global_data, contest_stop_cmd) },
+  [CNTSGLOB_virtual_stop_cmd] = { CNTSGLOB_virtual_stop_cmd, 's', XSIZE(struct section_global_data, virtual_stop_cmd), "virtual_stop_cmd", XOFFSET(struct section_global_data, virtual_stop_cmd) },
   [CNTSGLOB_description_file] = { CNTSGLOB_description_file, 's', XSIZE(struct section_global_data, description_file), "description_file", XOFFSET(struct section_global_data, description_file) },
   [CNTSGLOB_contest_plugin_file] = { CNTSGLOB_contest_plugin_file, 's', XSIZE(struct section_global_data, contest_plugin_file), "contest_plugin_file", XOFFSET(struct section_global_data, contest_plugin_file) },
   [CNTSGLOB_virtual_end_options] = { CNTSGLOB_virtual_end_options, 's', XSIZE(struct section_global_data, virtual_end_options), "virtual_end_options", XOFFSET(struct section_global_data, virtual_end_options) },
@@ -537,6 +538,9 @@ void cntsglob_copy(struct section_global_data *dst, const struct section_global_
   }
   if (src->contest_stop_cmd) {
     dst->contest_stop_cmd = strdup(src->contest_stop_cmd);
+  }
+  if (src->virtual_stop_cmd) {
+    dst->virtual_stop_cmd = strdup(src->virtual_stop_cmd);
   }
   if (src->description_file) {
     dst->description_file = strdup(src->description_file);
@@ -1001,6 +1005,7 @@ void cntsglob_free(struct section_global_data *ptr)
   free(ptr->ejudge_checkers_dir);
   free(ptr->contest_start_cmd);
   free(ptr->contest_stop_cmd);
+  free(ptr->virtual_stop_cmd);
   free(ptr->description_file);
   free(ptr->contest_plugin_file);
   free(ptr->virtual_end_options);

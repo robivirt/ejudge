@@ -174,6 +174,7 @@ static const struct config_parse_info section_global_params[] =
   GLOBAL_PARAM(tgzdir_pat, "S"),
   GLOBAL_PARAM(contest_start_cmd, "S"),
   GLOBAL_PARAM(contest_stop_cmd, "S"),
+  GLOBAL_PARAM(virtual_stop_cmd, "S"),
   GLOBAL_PARAM(description_file, "S"),
   GLOBAL_PARAM(contest_plugin_file, "S"),
   GLOBAL_PARAM(super_run_dir, "S"),
@@ -3811,6 +3812,14 @@ set_defaults(
       if (check_executable(g->contest_stop_cmd) < 0) {
         err("contest stop command %s is not executable or does not exist",
             g->contest_stop_cmd);
+        return -1;
+      }
+    }
+    if (g->virtual_stop_cmd && g->virtual_stop_cmd[0]) {
+      path_prepend_dir(&g->virtual_stop_cmd, g->conf_dir);
+      if (check_executable(g->virtual_stop_cmd) < 0) {
+        err("virtual stop command %s is not executable or does not exist",
+            g->virtual_stop_cmd);
         return -1;
       }
     }

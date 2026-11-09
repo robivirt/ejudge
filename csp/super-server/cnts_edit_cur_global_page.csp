@@ -69,6 +69,7 @@ static const unsigned char MSG_checker_dir[] = "Directory for checkers";
 static const unsigned char MSG_statement_dir[] = "Directory for problem statements";
 static const unsigned char MSG_contest_start_cmd[] = "Contest start script";
 static const unsigned char MSG_contest_stop_cmd[] = "Contest stop script";
+static const unsigned char MSG_virtual_stop_cmd[] = "Virtual contest stop script (user ID as first argument)";
 static const unsigned char MSG_max_run_size[] = "Maximum size of one submitted program";
 static const unsigned char MSG_max_run_total[] = "Maximum total size of all submitted programs";
 static const unsigned char MSG_max_run_num[] = "Maximum number of submits";
@@ -367,6 +368,7 @@ static const unsigned char * const form_row_attrs[]=
         <%@expand EDIT_TEXT_ROW "statement_dir" "files" "48" "300px" %>
         <%@expand EDIT_TEXT_ROW "contest_start_cmd" "files" "48" "300px" %>
         <%@expand EDIT_TEXT_ROW "contest_stop_cmd" "files" "48" "300px" %>
+        <%@expand EDIT_TEXT_ROW "virtual_stop_cmd" "files" "48" "300px" %>
 
     </s:form>
 </div>
@@ -976,6 +978,7 @@ function popupFilesDialog(e, skipField)
     $("#files-statement_dir").val($("#orig-statement_dir").val());
     $("#files-contest_start_cmd").val($("#orig-contest_start_cmd").val());
     $("#files-contest_stop_cmd").val($("#orig-contest_stop_cmd").val());
+    $("#files-virtual_stop_cmd").val($("#orig-virtual_stop_cmd").val());
 
     if (skipField != null) {
         obj = document.getElementById("files-" + skipField);
@@ -1507,6 +1510,7 @@ function advancedDialogOnChange()
             <%@expand ORIG_TEXT_ROW "statement_dir" "Files" "48" %>
             <%@expand ORIG_TEXT_ROW_WITH_EDIT "contest_start_cmd" "Files" "48" %>
             <%@expand ORIG_TEXT_ROW_WITH_EDIT "contest_stop_cmd" "Files" "48" %>
+            <%@expand ORIG_TEXT_ROW_WITH_EDIT "virtual_stop_cmd" "Files" "48" %>
         </table>
     </div>
 
