@@ -26,6 +26,7 @@
 #include "ejudge/clarlog.h"
 #include "ejudge/fileutl.h"
 #include "ejudge/teamdb.h"
+#include "ejudge/runlog_state.h"
 #include "ejudge/contests.h"
 #include "ejudge/job_packet.h"
 #include "ejudge/archive_paths.h"
@@ -6438,6 +6439,21 @@ serve_collect_virtual_stop_events(serve_state_t cs)
   struct run_entry upd_re;
 
   if (!cs->global->is_virtual) return 0;
+
+  if (!run_is_virtual_legacy_mode(cs->runlog_state)) {
+    const struct user_run_header_state *users = &cs->runlog_state->urh;
+    for (i = 1; i < users->size; ++i) {
+      const struct user_run_header_info *user = &users->infos[i];
+      if (user->user_id <= 0 || !user->is_virtual || user->start_time <= 0 || user->stop_time > 0) {
+        continue;
+      }
+      time_t duration = run_get_duration(cs->runlog_state, user->user_id);
+      if (duration > 0) {
+        serve_event_add(cs, user->start_time + duration, SERVE_EVENT_VIRTUAL_STOP, user->user_id, NULL);
+      }
+    }
+    return 0;
+  }
 
   run_get_header(cs->runlog_state, &head);
   if (!head.duration) return 0;
