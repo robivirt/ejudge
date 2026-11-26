@@ -6567,7 +6567,7 @@ handle_virtual_stop_event(
         serve_state_t cs,
         struct serve_event_queue *p)
 {
-  int trans_runs = -1, nsec = -1, run_id;
+  int nsec = -1, run_id;
   struct timeval precise_time;
 
   /* FIXME: if we're trying to add backlogged virtual stop while
@@ -6577,8 +6577,8 @@ handle_virtual_stop_event(
    */
 
   if (p->time < cs->current_time) {
-    if (trans_runs < 0) trans_runs = serve_count_transient_runs(cs);
-    if (trans_runs > 0) return;
+    if (run_is_virtual_legacy_mode(cs->runlog_state)
+        && serve_count_transient_runs(cs) > 0) return;
     info("inserting backlogged virtual stop event at time %ld", p->time);
     nsec = -1;
   } else {

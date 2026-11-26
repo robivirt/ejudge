@@ -1751,7 +1751,9 @@ run_get_virtual_stop_time(runlog_state_t state, int user_id, time_t cur_time)
     return 0;
   }
   if (urh->start_time + duration <= cur_time) {
-    urh->stop_time = urh->start_time + duration;
+    time_t deadline = urh->start_time + duration;
+    if (!run_is_virtual_legacy_mode(state)) return deadline;
+    urh->stop_time = deadline;
   }
   return urh->stop_time;
 }
