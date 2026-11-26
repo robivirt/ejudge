@@ -447,6 +447,16 @@ fail:;
   return;
 }
 
+static int
+has_pending_virtual_stop(const struct serve_state *cs)
+{
+  if (!cs) return 0;
+  for (const struct serve_event_queue *event = cs->event_first; event; event = event->next) {
+    if (event->type == SERVE_EVENT_VIRTUAL_STOP) return 1;
+  }
+  return 0;
+}
+
 struct contest_extra *
 ns_get_contest_extra(
         const struct contest_desc *cnts,
@@ -531,7 +541,8 @@ ns_get_contest_extra(
       for (int idx = 0; idx < extra_u; ++idx) {
         if (extras[idx]->serve_state) {
           ++loaded_count;
-          if (oldest_idx < 0 || extras[oldest_idx]->last_access_time > extras[idx]->last_access_time) {
+          if (!has_pending_virtual_stop(extras[idx]->serve_state)
+              && (oldest_idx < 0 || extras[oldest_idx]->last_access_time > extras[idx]->last_access_time)) {
             oldest_idx = idx;
           }
         }
@@ -567,7 +578,8 @@ ns_get_contest_extra(
     for (int idx = 0; idx < extra_u; ++idx) {
       if (extras[idx]->serve_state) {
         ++loaded_count;
-        if (oldest_idx < 0 || extras[oldest_idx]->last_access_time > extras[idx]->last_access_time) {
+        if (!has_pending_virtual_stop(extras[idx]->serve_state)
+            && (oldest_idx < 0 || extras[oldest_idx]->last_access_time > extras[idx]->last_access_time)) {
           oldest_idx = idx;
         }
       }
@@ -763,6 +775,7 @@ ns_unload_expired_contests(time_t cur_time)
   for (i = 0; i < extra_u; ) {
     if (extras[i]
         && extras[i]->last_access_time + CONTEST_EXPIRE_TIME < cur_time
+        && (extras[i]->last_access_time == 0 || !has_pending_virtual_stop(extras[i]->serve_state))
         && (!extras[i]->serve_state
             || !extras[i]->serve_state->pending_xml_import)) {
       do_unload_contest(i);
@@ -18903,6 +18916,7 @@ unpriv_command(
     if (run_is_virtual_legacy_mode(cs->runlog_state)) {
       serve_move_files_to_insert_run(cs, run_id);
     }
+    serve_event_remove_matching(cs, 0, SERVE_EVENT_VIRTUAL_STOP, phr->user_id);
     serve_invoke_virtual_stop_script(cs, phr->user_id);
     if (global->score_system == SCORE_OLYMPIAD && global->is_virtual > 0) {
       serve_event_remove_matching(cs, 0, 0, phr->user_id);
