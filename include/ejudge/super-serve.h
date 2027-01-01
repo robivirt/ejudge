@@ -229,6 +229,7 @@ struct sid_state
 
   unsigned char *contest_start_cmd_text;
   unsigned char *contest_stop_cmd_text;
+  unsigned char *virtual_stop_cmd_text;
   unsigned char *stand_header_text;
   unsigned char *stand_footer_text;
   unsigned char *stand2_header_text;

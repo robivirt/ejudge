@@ -131,6 +131,12 @@ static const struct config_parse_info section_global_params[] =
   GLOBAL_PARAM(score_n_best_problems, "d"),
   GLOBAL_PARAM(start_on_first_login, "d"),
   GLOBAL_PARAM(enable_virtual_restart, "d"),
+  GLOBAL_PARAM(auto_virtual_upsolving, "d"),
+  GLOBAL_PARAM(auto_upsolving_freeze_result, "d"),
+  GLOBAL_PARAM(auto_upsolving_view_source, "d"),
+  GLOBAL_PARAM(auto_upsolving_view_protocol, "d"),
+  GLOBAL_PARAM(auto_upsolving_full_protocol, "d"),
+  GLOBAL_PARAM(auto_upsolving_disable_clars, "d"),
   GLOBAL_PARAM(require_problem_uuid, "d"),
   GLOBAL_PARAM(preserve_line_numbers, "d"),
   GLOBAL_PARAM(enable_remote_cache, "d"),
@@ -168,6 +174,7 @@ static const struct config_parse_info section_global_params[] =
   GLOBAL_PARAM(tgzdir_pat, "S"),
   GLOBAL_PARAM(contest_start_cmd, "S"),
   GLOBAL_PARAM(contest_stop_cmd, "S"),
+  GLOBAL_PARAM(virtual_stop_cmd, "S"),
   GLOBAL_PARAM(description_file, "S"),
   GLOBAL_PARAM(contest_plugin_file, "S"),
   GLOBAL_PARAM(super_run_dir, "S"),
@@ -511,6 +518,7 @@ static const struct config_parse_info section_problem_params[] =
   PROBLEM_PARAM(checker_max_rss_size, "E"),
   PROBLEM_PARAM(forced_test_count, "d"),
   PROBLEM_PARAM(debug_flags, "d"),
+  PROBLEM_PARAM(communication, "d"),
 
   PROBLEM_PARAM(super, "s"),
   PROBLEM_PARAM(short_name, "s"),
@@ -613,6 +621,7 @@ static const struct config_parse_info section_problem_params[] =
   PROBLEM_PARAM(standard_valuer, "S"),
   PROBLEM_PARAM(md_file, "S"),
   PROBLEM_PARAM(exchange_dir, "S"),
+  PROBLEM_PARAM(communication_flags, "S"),
 
   { 0, 0, 0, 0 }
 };
@@ -935,6 +944,12 @@ global_init_func(struct generic_section_config *gp)
   p->enable_eoln_select = -1;
   p->start_on_first_login = -1;
   p->enable_virtual_restart = -1;
+  p->auto_virtual_upsolving = -1;
+  p->auto_upsolving_freeze_result = -1;
+  p->auto_upsolving_view_source = -1;
+  p->auto_upsolving_view_protocol = -1;
+  p->auto_upsolving_full_protocol = -1;
+  p->auto_upsolving_disable_clars = -1;
   p->preserve_line_numbers = -1;
   p->enable_remote_cache = -1;
   p->enable_run_props = -1;
@@ -1370,6 +1385,7 @@ prepare_problem_init_func(struct generic_section_config *gp)
   p->normalization_val = -1;
   p->forced_test_count = -1;
   p->debug_flags = -1;
+  p->communication = -1;
 }
 
 void prepare_free_testsets(int t, struct testset_info *p);
@@ -2804,6 +2820,8 @@ prepare_problem(
   prepare_set_prob_value(CNTSPROB_use_tgz, prob, aprob, g);
   prepare_set_prob_value(CNTSPROB_forced_test_count, prob, aprob, g);
   prepare_set_prob_value(CNTSPROB_debug_flags, prob, aprob, g);
+  prepare_set_prob_value(CNTSPROB_communication, prob, aprob, g);
+  prepare_set_prob_value(CNTSPROB_communication_flags, prob, aprob, g);
 
   if (!prob->md_file && aprob && aprob->md_file) {
     sformat_message_2(&prob->md_file, 0, aprob->md_file, 0, prob, 0, 0, 0, 0, 0, 0);
@@ -3307,6 +3325,12 @@ set_defaults(
     g->enable_eoln_select = 0;
   if (g->start_on_first_login < 0) g->start_on_first_login = 0;
   if (g->enable_virtual_restart < 0) g->enable_virtual_restart = 0;
+  if (g->auto_virtual_upsolving < 0) g->auto_virtual_upsolving = 0;
+  if (g->auto_upsolving_freeze_result < 0) g->auto_upsolving_freeze_result = 1;
+  if (g->auto_upsolving_view_source < 0) g->auto_upsolving_view_source = 1;
+  if (g->auto_upsolving_view_protocol < 0) g->auto_upsolving_view_protocol = 1;
+  if (g->auto_upsolving_full_protocol < 0) g->auto_upsolving_full_protocol = 0;
+  if (g->auto_upsolving_disable_clars < 0) g->auto_upsolving_disable_clars = 1;
   if (g->ignore_compile_errors == -1)
     g->ignore_compile_errors = DFLT_G_IGNORE_COMPILE_ERRORS;
   if (g->disable_failed_test_view == -1)
@@ -3793,6 +3817,14 @@ set_defaults(
       if (check_executable(g->contest_stop_cmd) < 0) {
         err("contest stop command %s is not executable or does not exist",
             g->contest_stop_cmd);
+        return -1;
+      }
+    }
+    if (g->virtual_stop_cmd && g->virtual_stop_cmd[0]) {
+      path_prepend_dir(&g->virtual_stop_cmd, g->conf_dir);
+      if (check_executable(g->virtual_stop_cmd) < 0) {
+        err("virtual stop command %s is not executable or does not exist",
+            g->virtual_stop_cmd);
         return -1;
       }
     }
@@ -5462,6 +5494,12 @@ prepare_set_global_defaults(
   if (g->enable_eoln_select < 0) g->enable_eoln_select = 0;
   if (g->start_on_first_login < 0) g->start_on_first_login = 0;
   if (g->enable_virtual_restart < 0) g->enable_virtual_restart = 0;
+  if (g->auto_virtual_upsolving < 0) g->auto_virtual_upsolving = 0;
+  if (g->auto_upsolving_freeze_result < 0) g->auto_upsolving_freeze_result = 1;
+  if (g->auto_upsolving_view_source < 0) g->auto_upsolving_view_source = 1;
+  if (g->auto_upsolving_view_protocol < 0) g->auto_upsolving_view_protocol = 1;
+  if (g->auto_upsolving_full_protocol < 0) g->auto_upsolving_full_protocol = 0;
+  if (g->auto_upsolving_disable_clars < 0) g->auto_upsolving_disable_clars = 1;
   if (!g->max_file_length) g->max_file_length = DFLT_G_MAX_FILE_LENGTH;
   if (!g->max_line_length) g->max_line_length = DFLT_G_MAX_LINE_LENGTH;
   if (g->ignore_compile_errors < 0)
@@ -5726,6 +5764,12 @@ prepare_new_global_section(int contest_id, const unsigned char *root_dir,
   global->enable_eoln_select = 0;
   global->start_on_first_login = 0;
   global->enable_virtual_restart = 0;
+  global->auto_virtual_upsolving = 0;
+  global->auto_upsolving_freeze_result = 1;
+  global->auto_upsolving_view_source = 1;
+  global->auto_upsolving_view_protocol = 1;
+  global->auto_upsolving_full_protocol = 0;
+  global->auto_upsolving_disable_clars = 1;
   global->max_file_length = DFLT_G_MAX_FILE_LENGTH;
   global->max_line_length = DFLT_G_MAX_LINE_LENGTH;
   global->tests_to_accept = DFLT_G_TESTS_TO_ACCEPT;
@@ -6299,6 +6343,18 @@ prepare_set_prob_value(
 
   case CNTSPROB_checker_max_rss_size:
     if (out->checker_max_rss_size < 0 && abstr) out->checker_max_rss_size = abstr->checker_max_rss_size;
+    break;
+
+  case CNTSPROB_communication:
+    if (out->communication < 0 && abstr) out->communication = abstr->communication;
+    break;
+  
+  case CNTSPROB_communication_flags:
+    if ((!out->communication_flags || !out->communication_flags[0]) &&
+        abstr && abstr->communication_flags && abstr->communication_flags[0]) {
+      sformat_message_2(&out->communication_flags, 0, abstr->communication_flags,
+                        NULL, out, NULL, NULL, NULL, 0, 0, 0);
+    }
     break;
 
   case CNTSPROB_input_file:
@@ -6964,6 +7020,8 @@ prepare_set_all_prob_values(
     //CNTSPROB_extid,
     //CNTSPROB_score_view,
     //CNTSPROB_score_view_text,
+    CNTSPROB_communication,
+    CNTSPROB_communication_flags,
     0
   };
 
@@ -7195,6 +7253,16 @@ prepare_varsubst(
                        section_language_params,
                        section_tester_params,
                        global, prob, lang, tester);
+}
+
+int
+prepare_parse_communication_flags(
+        FILE *log_f,
+        const unsigned char *communication_flags,
+        int **pflags,
+        int *pcount)
+{
+  return prepare_parse_test_score_list(log_f, communication_flags, pflags, pcount);
 }
 
 char **

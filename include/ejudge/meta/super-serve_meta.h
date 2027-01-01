@@ -97,6 +97,7 @@ enum
   SSSS_prob_show_adv,
   SSSS_contest_start_cmd_text,
   SSSS_contest_stop_cmd_text,
+  SSSS_virtual_stop_cmd_text,
   SSSS_stand_header_text,
   SSSS_stand_footer_text,
   SSSS_stand2_header_text,

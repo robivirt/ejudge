@@ -288,6 +288,19 @@ struct section_global_data
   ejintbool_t start_on_first_login;
   /** enable restarting of virtual contest */
   ejintbool_t enable_virtual_restart;
+  /** start personal upsolving after the virtual contest ends */
+  ejintbool_t auto_virtual_upsolving;
+  /** ignore runs in standings after the virtual contest ends  */
+  ejintbool_t auto_upsolving_freeze_result;
+  /** enable viewing source after the virtual contest ends */
+  ejintbool_t auto_upsolving_view_source;
+  /** enable viewing protocol after the virtual contest ends */
+  ejintbool_t auto_upsolving_view_protocol;
+  /** enable viewing full protocol after the virtual contest ends */
+  ejintbool_t auto_upsolving_full_protocol;
+  /** clarification requests are disabled after the virtual contest ends */
+  ejintbool_t auto_upsolving_disable_clars;
+
 
   /** try to preserve the original line numbers in scripts */
   ejintbool_t preserve_line_numbers;
@@ -370,6 +383,8 @@ struct section_global_data
   unsigned char *contest_start_cmd;
   /** command to run when the contest stops */
   unsigned char *contest_stop_cmd;
+  /** command to run when a user's virtual contest stops (user ID is argv[1]) */
+  unsigned char *virtual_stop_cmd;
   /** path to the HTML file with the contest description */
   unsigned char *description_file;
   /** path to the contest plugin */
@@ -1083,6 +1098,8 @@ struct section_problem_data
   int prev_runs_to_show;
   /** limit for the number of submits for this problem for a user */
   int max_user_run_count;
+  /** number of runs of the problem */
+  int communication;
   /** long name of the problem */
   unsigned char *long_name;
   /** name for the standings column */
@@ -1137,6 +1154,8 @@ struct section_problem_data
   unsigned char *compiler_env_pat;
   /** options for container */
   unsigned char *container_options;
+  /** options for communication runs */
+  unsigned char *communication_flags;
 
   struct token_info *token_info META_ATTRIB((meta_private));
 
@@ -1802,6 +1821,14 @@ prepare_parse_testsets(
         char **set_in,
         int *p_total,
         struct testset_info **p_info);
+
+int
+prepare_parse_communication_flags(
+        FILE *log_f,
+        const unsigned char *communication_flags,
+        int **pflags,
+        int *pcount);
+
 void
 prepare_free_testsets(int t, struct testset_info *p);
 

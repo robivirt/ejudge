@@ -34,6 +34,11 @@
         p_str = &phr->ss->contest_stop_cmd_text;
         back_action = SSERV_CMD_CNTS_EDIT_CUR_GLOBAL_PAGE;
         break;
+    case SSERV_CMD_GLOB_EDIT_VIRTUAL_STOP_CMD_PAGE:
+        if (!phr->ss->global) FAIL(SSERV_ERR_CONTEST_NOT_EDITED);
+        p_str = &phr->ss->virtual_stop_cmd_text;
+        back_action = SSERV_CMD_CNTS_EDIT_CUR_GLOBAL_PAGE;
+        break;
     case SSERV_CMD_GLOB_EDIT_STAND_HEADER_FILE_PAGE:
         if (!phr->ss->global) FAIL(SSERV_ERR_CONTEST_NOT_EDITED);
         p_str = &phr->ss->stand_header_text;

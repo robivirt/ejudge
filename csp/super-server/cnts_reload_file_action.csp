@@ -27,6 +27,9 @@
     case SSERV_CMD_GLOB_EDIT_CONTEST_STOP_CMD_PAGE:
         p_str = &phr->ss->contest_stop_cmd_text;
         break;
+    case SSERV_CMD_GLOB_EDIT_VIRTUAL_STOP_CMD_PAGE:
+        p_str = &phr->ss->virtual_stop_cmd_text;
+        break;
     case SSERV_CMD_GLOB_EDIT_STAND_HEADER_FILE_PAGE:
         p_str = &phr->ss->stand_header_text;
         break;

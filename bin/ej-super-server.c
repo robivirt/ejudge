@@ -1139,6 +1139,7 @@ super_serve_move_edited_contest(struct sid_state *dst, struct sid_state *src)
     SSSS_priv_header_text, SSSS_priv_footer_text, SSSS_register_email_text,
     SSSS_copyright_text, SSSS_welcome_text, SSSS_reg_welcome_text,
     SSSS_serve_parse_errors, SSSS_contest_start_cmd_text,
+    SSSS_virtual_stop_cmd_text,
     SSSS_stand_header_text, SSSS_stand_footer_text,
     SSSS_stand2_header_text, SSSS_stand2_footer_text,
     SSSS_plog_header_text, SSSS_plog_footer_text,

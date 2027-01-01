@@ -21,6 +21,7 @@
     unsigned char *statement_dir = NULL;
     unsigned char *contest_start_cmd = NULL;
     unsigned char *contest_stop_cmd = NULL;
+    unsigned char *virtual_stop_cmd = NULL;
 
     char *msg_s = NULL;
     size_t msg_z = 0;
@@ -36,6 +37,7 @@
 %><s:read var="statement_dir" normalize="yes" /><%
 %><s:read var="contest_start_cmd" normalize="yes" /><%
 %><s:read var="contest_stop_cmd" normalize="yes" /><%
+%><s:read var="virtual_stop_cmd" normalize="yes" /><%
 
 // validate parameters here
 
@@ -53,6 +55,7 @@
             xstrdup3(&global->statement_dir, statement_dir);
             xstrdup3(&global->contest_start_cmd, contest_start_cmd);
             xstrdup3(&global->contest_stop_cmd, contest_stop_cmd);
+            xstrdup3(&global->virtual_stop_cmd, virtual_stop_cmd);
         }
     }
 
@@ -74,6 +77,7 @@ cleanup:;
     xfree(statement_dir);
     xfree(contest_start_cmd);
     xfree(contest_stop_cmd);
+    xfree(virtual_stop_cmd);
     html_armor_free(&ab);
     xfree(msg_s);
 %>

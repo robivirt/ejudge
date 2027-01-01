@@ -416,6 +416,54 @@ generate_xml_report(
       struct testing_report_test *trt = testing_report_test_alloc(i, tests[i].status);
       tr->tests[i - 1] = trt;
       const struct run_test_info *ti = &tests[i];
+
+      int communication_time_max = -1;
+      int communication_real_time_max = -1;
+      unsigned long communication_mem_max = 0;
+      long long communication_rss_max = 0;
+      if (ti->communication_run_count > 0) {
+        trt->communication_run_count = ti->communication_run_count;
+
+        XCALLOC(trt->communication_time_ms, trt->communication_run_count + 1);
+        XCALLOC(trt->communication_real_time_ms, trt->communication_run_count + 1);
+        XCALLOC(trt->communication_max_memory_used, trt->communication_run_count + 1);
+        XCALLOC(trt->communication_max_rss, trt->communication_run_count + 1);
+        XCALLOC(trt->communication_inputs, trt->communication_run_count + 1);
+        XCALLOC(trt->communication_outputs, trt->communication_run_count + 1);
+
+        for (int ci = 1; ci <= trt->communication_run_count; ++ci) {
+          trt->communication_time_ms[ci] = ti->communication_time_ms ? (int) ti->communication_time_ms[ci] : -1;
+          trt->communication_real_time_ms[ci] = ti->communication_real_time_ms ? (int) ti->communication_real_time_ms[ci] : -1;
+          trt->communication_max_memory_used[ci] = ti->communication_max_memory_used ? ti->communication_max_memory_used[ci] : 0;
+          trt->communication_max_rss[ci] = ti->communication_max_rss ? ti->communication_max_rss[ci] : 0;
+
+          if (ti->communication_time_ms[ci] >= 0 && ti->communication_time_ms[ci] > communication_time_max) {
+            communication_time_max = ti->communication_time_ms[ci];
+          }
+          if (ti->communication_real_time_ms[ci] >= 0 && ti->communication_real_time_ms[ci] > communication_real_time_max) {
+            communication_real_time_max = ti->communication_real_time_ms[ci];
+          }
+          if (ti->communication_max_memory_used[ci] > communication_mem_max) {
+            communication_mem_max = ti->communication_max_memory_used[ci];
+          }
+          if (ti->communication_max_rss[ci] > communication_rss_max) {
+            communication_rss_max = ti->communication_max_rss[ci];
+          }
+
+          trt->communication_inputs[ci].size = -1;
+          trt->communication_inputs[ci].orig_size = -1;
+          trt->communication_outputs[ci].size = -1;
+          trt->communication_outputs[ci].orig_size = -1;
+
+          if (ti->communication_inputs) {
+            make_file_content_2(&trt->communication_inputs[ci], srgp, &ti->communication_inputs[ci]);
+          }
+          if (ti->communication_outputs) {
+            make_file_content_2(&trt->communication_outputs[ci], srgp, &ti->communication_outputs[ci]);
+          }
+        }
+      }
+
       if (ti->status >= 0 && ti->status < (int) (sizeof(status_to_bit_map) / sizeof(status_to_bit_map[0]))) {
         verdict_bits |= status_to_bit_map[ti->status];
       }
@@ -429,14 +477,26 @@ generate_xml_report(
         trt->exit_code = ti->code;
       }
       trt->time = ti->times;
+      if (communication_time_max >= 0 && communication_time_max > trt->time) {
+        trt->time = communication_time_max;
+      }
       if (ti->real_time >= 0 && has_real_time) {
         trt->real_time = ti->real_time;
+      }
+      if (communication_real_time_max >= 0 && communication_real_time_max > trt->real_time) {
+        trt->real_time = communication_real_time_max;
       }
       if (ti->max_memory_used > 0) {
         trt->max_memory_used = ti->max_memory_used;
       }
+      if (communication_mem_max > trt->max_memory_used) {
+        trt->max_memory_used = communication_mem_max;
+      }
       if (ti->max_rss > 0) {
         trt->max_rss = ti->max_rss;
+      }
+      if (communication_rss_max > trt->max_rss) {
+        trt->max_rss = communication_rss_max;
       }
       if (ti->program_stats_str) {
         trt->program_stats_str = xstrdup(ti->program_stats_str);
@@ -3538,6 +3598,52 @@ done:;
   if (fd >= 0) close(fd);
 }
 
+static void
+init_run_test_file_slot(struct run_test_file *rtf)
+{
+  memset(rtf, 0, sizeof(*rtf));
+  rtf->orig_size = -1;
+  rtf->stored_size = -1;
+}
+
+/* Copy a regular file through the descriptor we checked, to a fresh name. */
+static int
+copy_communication_file(const char *src, const char *dst, int allow_missing)
+{
+  int fd = open(src, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
+  if (fd < 0) {
+    if (allow_missing && errno == ENOENT) return RUN_OK;
+    return errno == ELOOP ? RUN_SECURITY_ERR : RUN_CHECK_FAILED;
+  }
+  struct stat st;
+  if (fstat(fd, &st) < 0) {
+    close(fd);
+    return RUN_CHECK_FAILED;
+  }
+  if (!S_ISREG(st.st_mode) || st.st_nlink != 1) {
+    close(fd);
+    return RUN_SECURITY_ERR;
+  }
+  FILE *in = fdopen(fd, "rb");
+  if (!in) {
+    close(fd);
+    return RUN_CHECK_FAILED;
+  }
+  FILE *out = fopen(dst, "wbx");
+  int status = RUN_CHECK_FAILED;
+  if (out) {
+    char buf[64 * 1024];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+      if (fwrite(buf, 1, n, out) != n) break;
+    }
+    if (!n && !ferror(in)) status = RUN_OK;
+    if (fclose(out) < 0) status = RUN_CHECK_FAILED;
+  }
+  fclose(in);
+  return status;
+}
+
 static int
 run_one_test(
         const struct ejudge_cfg *config,
@@ -3553,6 +3659,9 @@ run_one_test(
         const unsigned char *check_cmd,
         const unsigned char *interactor_cmd,
         char **start_env,
+        int communication,
+        int communication_flags_count,
+        const int *communication_flags_val,
         int open_tests_count,
         const int *open_tests_val,
         int test_score_count,
@@ -3641,6 +3750,8 @@ run_one_test(
   char *start_msg_s = NULL;
   size_t start_msg_z = 0;
   int start_msg_need_env = 0;
+  const unsigned char *input_file = communication <= 1 ? srpp->input_file : NULL;
+  const unsigned char *output_file = communication <= 1 ? srpp->output_file : NULL;
 
   char *eff_inf_text = NULL;
 
@@ -3654,6 +3765,19 @@ run_one_test(
 
   uint64_t test_random_value;
   int clean_up_executed = 0;
+
+  int communication_index = 1;
+  int communication_interactive = 0;
+  int is_last_communication_run = 1;
+
+  char communication_dir[PATH_MAX];
+  int communication_dir_created = 0;
+  char communication_in_path[PATH_MAX];
+  char communication_out_path[PATH_MAX];
+  int communication_in_fd = -1;
+  int communication_out_fd = -1;
+  int collect_sandbox_output = 0;
+  const unsigned char *interactor_test_src = NULL;
 
   test_checker_out_path[0] = 0;
   memset(&tstinfo, 0, sizeof(tstinfo));
@@ -3737,6 +3861,24 @@ run_one_test(
   cur_info->user_status = -1;
   cur_info->user_score = -1;
   cur_info->user_nominal_score = -1;
+
+  if (communication > 1) {
+    cur_info->communication_run_count = communication;
+
+    XCALLOC(cur_info->communication_time_ms, communication + 1);
+    XCALLOC(cur_info->communication_real_time_ms, communication + 1);
+    XCALLOC(cur_info->communication_max_memory_used, communication + 1);
+    XCALLOC(cur_info->communication_max_rss, communication + 1);
+    XCALLOC(cur_info->communication_inputs, communication + 1);
+    XCALLOC(cur_info->communication_outputs, communication + 1);
+
+    for (int ci = 1; ci <= communication; ++ci) {
+      cur_info->communication_time_ms[ci] = -1;
+      cur_info->communication_real_time_ms[ci] = -1;
+      init_run_test_file_slot(&cur_info->communication_inputs[ci]);
+      init_run_test_file_slot(&cur_info->communication_outputs[ci]);
+    }
+  }
 
   time_limit_value_ms = 0;
   if (srpp->time_limit_ms > 0) {
@@ -4071,6 +4213,25 @@ run_one_test(
   snprintf(output_path, sizeof(output_path), "%s/%s", check_dir, srpp->output_file);
   snprintf(error_path, sizeof(error_path), "%s/%s", check_dir, error_file);
 
+  if (communication > 1) {
+    /* check_dir changes ownership while the container is running. */
+    if (snprintf(communication_dir, sizeof(communication_dir), "%s/comm-XXXXXX",
+                 global->run_work_dir) >= sizeof(communication_dir) || !mkdtemp(communication_dir)) {
+      append_msg_to_log(check_out_path, "cannot create communication directory");
+      goto check_failed;
+    }
+    communication_dir_created = 1;
+    if (snprintf(communication_in_path, sizeof(communication_in_path), "%s/input", communication_dir) >= sizeof(communication_in_path)
+        || snprintf(communication_out_path, sizeof(communication_out_path), "%s/output", communication_dir) >= sizeof(communication_out_path)) {
+      append_msg_to_log(check_out_path, "communication path too long");
+      goto check_failed;
+    }
+    if (generic_copy_file(0, NULL, input_path, "", 0, NULL, communication_in_path, "") < 0) {
+      append_msg_to_log(check_out_path, "failed to copy communication input %s -> %s", input_path, communication_in_path);
+      goto check_failed;
+    }
+  }
+
   if (srpp->exchange_dir && srpp->exchange_dir[0]) {
     snprintf(exchange_dir, sizeof(exchange_dir), "%s/%s", check_dir, srpp->exchange_dir);
     if (mkdir(exchange_dir, 0777) < 0) {
@@ -4100,8 +4261,68 @@ run_one_test(
     init_cmd_started = 1;
   }
 
-  if (interactor_cmd) {
-    snprintf(output_path, sizeof(output_path), "%s/%s", global->run_work_dir, srpp->output_file);
+communication_run_start:
+  is_last_communication_run = (communication_index >= communication);
+  if (communication <= 1) {
+    communication_interactive = (interactor_cmd && interactor_cmd[0]);
+    snprintf(input_path, sizeof(input_path), "%s/%s", check_dir, srpp->input_file);
+    snprintf(output_path, sizeof(output_path), "%s/%s", check_dir, srpp->output_file);
+  } else {
+    communication_interactive = 0;
+    if (communication_flags_val && communication_index >= 1 && communication_index < communication_flags_count) {
+      communication_interactive = (communication_flags_val[communication_index] == 1);
+    }
+    if (communication_interactive && (!interactor_cmd || !interactor_cmd[0])) {
+      append_msg_to_log(check_out_path, "communication run %d is interactive, but interactor_cmd is not set", communication_index);
+      goto check_failed;
+    }
+
+    snprintf(input_path, sizeof(input_path), "%s", communication_in_path);
+    snprintf(output_path, sizeof(output_path), "%s", communication_out_path);
+    collect_sandbox_output = !communication_interactive
+        && (srpp->use_stdout <= 0 || (srpp->use_info > 0 && tstinfo.check_stderr));
+    if (collect_sandbox_output) {
+      snprintf(output_path, sizeof(output_path), "%s/comm_%d.out", check_dir, communication_index);
+      if (unlink(output_path) < 0 && errno != ENOENT) {
+        append_msg_to_log(check_out_path, "cannot prepare communication output");
+        goto check_failed;
+      }
+    }
+    if (communication_index > 1 && unlink(error_path) < 0 && errno != ENOENT) {
+      append_msg_to_log(check_out_path, "cannot prepare stderr for communication run");
+      goto check_failed;
+    }
+
+    if (os_CheckAccess(input_path, REUSE_R_OK) < 0) {
+      append_msg_to_log(check_out_path, "communication input file '%s' does not exist", input_path);
+      goto check_failed;
+    }
+    if (!communication_interactive && srpp->use_stdin <= 0) {
+      char named_input[PATH_MAX];
+      if (snprintf(named_input, sizeof(named_input), "%s/comm_%d.in", check_dir,
+                   communication_index) >= sizeof(named_input)
+          || (unlink(named_input) < 0 && errno != ENOENT)
+          || copy_communication_file(input_path, named_input, 0) != RUN_OK) {
+        append_msg_to_log(check_out_path, "cannot prepare named communication input");
+        goto check_failed;
+      }
+    }
+
+    if (cur_info->communication_run_count > 0) {
+      read_run_test_file(srgp, &cur_info->communication_inputs[communication_index], input_path, utf8_mode);
+    }
+  }
+
+  if (communication > 1) {
+    interactor_test_src = input_path;
+  } else {
+    interactor_test_src = test_src;
+  }
+
+  if (communication_interactive) {
+    if (communication <= 1) {
+      snprintf(output_path, sizeof(output_path), "%s/%s", global->run_work_dir, srpp->output_file);
+    }
     if (srpp->enable_control_socket > 0) {
       if (socketpair(PF_UNIX, SOCK_STREAM, 0, cfd) < 0) {
         append_msg_to_log(check_out_path, "socketpair failed: %s", os_ErrorMsg());
@@ -4112,7 +4333,7 @@ run_one_test(
   }
 
 #ifndef __WIN32__
-  if (interactor_cmd) {
+  if (communication_interactive) {
     if (pipe(pfd1) < 0) {
       append_msg_to_log(check_out_path, "pipe() failed: %s", os_ErrorMsg());
       goto check_failed;
@@ -4157,11 +4378,11 @@ run_one_test(
   info("%s", start_msg_s);
   xfree(start_msg_s); start_msg_s = NULL; start_msg_z = 0;
   if (start_msg_need_env) {
-    if (srpp->input_file && srpp->input_file[0]) {
-      task_SetEnv(tsk, "INPUT_FILE", srpp->input_file);
+    if (input_file && input_file[0]) {
+      task_SetEnv(tsk, "INPUT_FILE", input_file);
     }
-    if (srpp->output_file && srpp->output_file[0]) {
-      task_SetEnv(tsk, "OUTPUT_FILE", srpp->output_file);
+    if (output_file && output_file[0]) {
+      task_SetEnv(tsk, "OUTPUT_FILE", output_file);
     }
   }
 
@@ -4247,7 +4468,7 @@ run_one_test(
     task_EnableSubdirMode(tsk);
   }
 
-  if (interactor_cmd) {
+  if (communication_interactive) {
     task_SetRedir(tsk, 0, TSR_DUP, pfd2[0]);
     task_SetRedir(tsk, 1, TSR_DUP, pfd1[1]);
     if (tst->ignore_stderr > 0) {
@@ -4261,7 +4482,14 @@ run_one_test(
     task_SetRedir(tsk, 2, TSR_FILE, "/dev/null", TSK_WRITE, TSK_FULL_RW);
     touch_file(output_path);
   } else {
-    if (srpp->use_stdin > 0) {
+    if (communication > 1 && srpp->use_stdin > 0) {
+      communication_in_fd = open(input_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+      if (communication_in_fd < 0) {
+        append_msg_to_log(check_out_path, "cannot open communication input: %s", os_ErrorMsg());
+        goto check_failed;
+      }
+      task_SetRedir(tsk, 0, TSR_DUP, communication_in_fd);
+    } else if (srpp->use_stdin > 0) {
       task_SetRedir(tsk, 0, TSR_FILE, input_path, TSK_READ);
     } else {
       task_SetRedir(tsk, 0, TSR_FILE, "/dev/null", TSK_READ);
@@ -4271,7 +4499,14 @@ run_one_test(
       task_SetRedir(tsk, 2, TSR_FILE, output_path, TSK_REWRITE, TSK_FULL_RW);
       touch_file(output_path);
     } else {
-      if (srpp->use_stdout > 0) {
+      if (communication > 1 && srpp->use_stdout > 0) {
+        communication_out_fd = open(output_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (communication_out_fd < 0) {
+          append_msg_to_log(check_out_path, "cannot create communication output: %s", os_ErrorMsg());
+          goto check_failed;
+        }
+        task_SetRedir(tsk, 1, TSR_DUP, communication_out_fd);
+      } else if (srpp->use_stdout > 0) {
         task_SetRedir(tsk, 1, TSR_FILE, output_path, TSK_REWRITE, TSK_FULL_RW);
         touch_file(output_path);
       } else {
@@ -4300,11 +4535,11 @@ run_one_test(
                              src_path,
                              state->exec_user_serial,
                              test_random_value);
-    if (srpp->input_file && srpp->input_file[0]) {
-      task_SetEnv(tsk, "INPUT_FILE", srpp->input_file);
+    if (input_file && input_file[0]) {
+      task_SetEnv(tsk, "INPUT_FILE", input_file);
     }
-    if (srpp->output_file && srpp->output_file[0]) {
-      task_SetEnv(tsk, "OUTPUT_FILE", srpp->output_file);
+    if (output_file && output_file[0]) {
+      task_SetEnv(tsk, "OUTPUT_FILE", output_file);
     }
   }
   if (srgp->run_env_file && *srgp->run_env_file) {
@@ -4556,10 +4791,12 @@ run_one_test(
   if (cfd[0] >= 0) {
     close(cfd[0]); cfd[0] = -1;
   }
+  if (communication_in_fd >= 0) { close(communication_in_fd); communication_in_fd = -1; }
+  if (communication_out_fd >= 0) { close(communication_out_fd); communication_out_fd = -1; }
 
 #ifndef __WIN32__
-  if (interactor_cmd) {
-    tsk_int = invoke_interactor(interactor_cmd, test_src, output_path, corr_src, info_src,
+  if (communication_interactive) {
+    tsk_int = invoke_interactor(interactor_cmd, interactor_test_src, output_path, corr_src, info_src,
                                 working_dir, check_out_path,
                                 &tstinfo, pfd1[0], pfd2[1], cfd[1], task_GetPid(tsk), srp, cur_test, src_path,
                                 state->exec_user_serial,
@@ -4600,7 +4837,7 @@ run_one_test(
 
   // postpone "Check failed" failure on interactor start up
 #ifndef __WIN32__
-  if (interactor_cmd && !tsk_int) {
+  if (communication_interactive && !tsk_int) {
     goto check_failed;
   }
 #endif
@@ -4630,6 +4867,15 @@ run_one_test(
 
   /* set normal permissions for the working directory */
   make_writable(check_dir);
+  if (collect_sandbox_output) {
+    int result = copy_communication_file(output_path, communication_out_path, 1);
+    if (result != RUN_OK) {
+      rtf_printf(&cur_info->chk_out, "cannot collect communication output from sandbox\n");
+      status = result;
+      goto cleanup;
+    }
+    snprintf(output_path, sizeof(output_path), "%s", communication_out_path);
+  }
   /* make the output file readable */
   if (chmod(output_path, 0600) < 0) {
     err("chmod failed: %s", os_ErrorMsg());
@@ -4641,21 +4887,33 @@ run_one_test(
   cur_info->real_time = task_GetRealTime(tsk);
   cur_info->max_memory_used = task_GetMemoryUsed(tsk);
   if (cur_info->max_memory_used > 0) *p_has_max_memory_used = 1;
+  xfree(cur_info->program_stats_str);
   cur_info->program_stats_str = get_process_stats_str(tsk);
   cur_info->max_rss = task_GetMaxRSS(tsk);
   if (cur_info->max_rss > 0) *p_has_max_rss = 1;
 
+  if (cur_info->communication_run_count >= 2) {
+    if (communication_index >= 0 && communication_index <= cur_info->communication_run_count) {
+      cur_info->communication_time_ms[communication_index] = (int) cur_info->times;
+      cur_info->communication_real_time_ms[communication_index] = (int) cur_info->real_time;
+      cur_info->communication_max_memory_used[communication_index] = cur_info->max_memory_used;
+      cur_info->communication_max_rss[communication_index] = cur_info->max_rss;
+
+      read_run_test_file(srgp, &cur_info->communication_outputs[communication_index], output_path, utf8_mode);
+    }
+  }
+
   // input file
-  if (user_input_mode) {
-    struct run_test_file *rtf = &cur_info->input;
-    rtf->data = xmalloc(inp_size + 1);
-    memcpy(rtf->data, inp_data, inp_size);
-    rtf->data[inp_size] = 0;
-    rtf->orig_size = inp_size;
-    rtf->stored_size = inp_size;
-    rtf->is_here = 1;
-  } else {
-    if (srgp->enable_full_archive > 0) {
+  if (communication_index == 1) {
+    if (user_input_mode) {
+      struct run_test_file *rtf = &cur_info->input;
+      rtf->data = xmalloc(inp_size + 1);
+      memcpy(rtf->data, inp_data, inp_size);
+      rtf->data[inp_size] = 0;
+      rtf->orig_size = inp_size;
+      rtf->stored_size = inp_size;
+      rtf->is_here = 1;
+    } else if (srgp->enable_full_archive > 0) {
       filehash_get(test_src, cur_info->input_digest);
       cur_info->has_input_digest = 1;
     } else {
@@ -4678,6 +4936,7 @@ run_one_test(
       full_archive_append_file(far, arch_entry_name, 0, output_path);
     }
   } else {
+    xfree(cur_info->output.data);
     read_run_test_file(srgp, &cur_info->output, output_path, utf8_mode);
   }
 
@@ -4697,12 +4956,13 @@ run_one_test(
         full_archive_append_file(far, arch_entry_name, 0, error_path);
       }
     } else {
+      xfree(cur_info->error.data);
       read_run_test_file(srgp, &cur_info->error, error_path, utf8_mode);
     }
   }
 
   // command-line arguments and environment
-  if (srpp->use_info > 0) {
+  if (communication_index == 1 && srpp->use_info > 0) {
     if (srgp->enable_full_archive > 0) {
       filehash_get(info_src, cur_info->info_digest);
       cur_info->has_info_digest = 1;
@@ -4720,6 +4980,7 @@ run_one_test(
     info("interactor CPU time = %ld, real time = %ld, used_vm_size = %ld",
          (long) task_GetRunningTime(tsk_int), (long) task_GetRealTime(tsk_int),
          (long) task_GetMemoryUsed(tsk_int));
+    xfree(cur_info->interactor_stats_str);
     cur_info->interactor_stats_str = get_process_stats_str(tsk_int);
     if (task_IsTimeout(tsk_int)) {
       append_msg_to_log(check_out_path, "interactor timeout");
@@ -4930,6 +5191,16 @@ run_one_test(
     task_Delete(tsk_int); tsk_int = NULL;
   }
 
+  if (!is_last_communication_run) {
+    if (rename(communication_out_path, communication_in_path) < 0) {
+      append_msg_to_log(check_out_path, "cannot pass communication output to next input: %s", os_ErrorMsg());
+      goto check_failed;
+    }
+
+    ++communication_index;
+    goto communication_run_start;
+  }
+
 run_checker:;
   if (user_input_mode) {
     status = RUN_OK;
@@ -4958,7 +5229,7 @@ run_checker:;
 
   if (!output_path_to_check) {
     output_path_to_check = srpp->output_file;
-    if (interactor_cmd) {
+    if (interactor_cmd || communication > 1) {
       output_path_to_check = output_path;
     }
   }
@@ -5040,6 +5311,9 @@ cleanup:;
   }
 
   cur_info->status = status;
+  if (communication_in_fd >= 0) close(communication_in_fd);
+  if (communication_out_fd >= 0) close(communication_out_fd);
+  if (communication_dir_created) remove_directory_recursively(communication_dir, 0);
   if (pfd1[0] >= 0) close(pfd1[0]);
   if (pfd1[1] >= 0) close(pfd1[1]);
   if (pfd2[0] >= 0) close(pfd2[0]);
@@ -5098,6 +5372,24 @@ free_testinfo_vector(struct run_test_info_vector *tv)
     xfree(ti->error.data);
     xfree(ti->chk_out.data);
     xfree(ti->test_checker.data);
+
+    if (ti->communication_inputs) {
+      for (int j = 1; j <= ti->communication_run_count; ++j) {
+        xfree(ti->communication_inputs[j].data);
+      }
+    }
+    if (ti->communication_outputs) {
+      for (int j = 1; j <= ti->communication_run_count; ++j) {
+        xfree(ti->communication_outputs[j].data);
+      }
+    }
+
+    xfree(ti->communication_time_ms);
+    xfree(ti->communication_real_time_ms);
+    xfree(ti->communication_max_memory_used);
+    xfree(ti->communication_max_rss);
+    xfree(ti->communication_inputs);
+    xfree(ti->communication_outputs);
   }
   memset(tv->data, 0, sizeof(tv->data[0]) * tv->size);
   xfree(tv->data);
@@ -5590,6 +5882,10 @@ run_tests(
   const unsigned char *test_generator_cmd = NULL;
   unsigned char valuer_cmd[PATH_MAX];
 
+  int communication = 1;
+  int *communication_flags_val = NULL;
+  int communication_flags_count = 0;
+
   int *open_tests_val = NULL;
   int open_tests_count = 0;
 
@@ -5769,6 +6065,32 @@ run_tests(
     goto done;
   }
 
+  if (srpp->communication >= 2) {
+    communication = srpp->communication;
+    if (srpp->communication_flags && srpp->communication_flags[0]) {
+      if (prepare_parse_communication_flags(stderr, srpp->communication_flags,
+                                            &communication_flags_val, &communication_flags_count) < 0) {
+        append_msg_to_log(messages_path, "failed to parse communication_flags = '%s'", srpp->communication_flags);
+        goto check_failed;
+      }
+    }
+
+    if (communication_flags_count <= 0) {
+      XCALLOC(communication_flags_val, communication + 1);
+      communication_flags_val[0] = -1;
+      communication_flags_count = communication + 1;
+    } else if (communication_flags_count < communication + 1) {
+      communication_flags_val = xrealloc(communication_flags_val,
+                                         (size_t) (communication + 1) * sizeof(communication_flags_val[0]));
+                                         memset(communication_flags_val + communication_flags_count, 0,
+                                         (size_t) (communication + 1 - communication_flags_count) * sizeof(communication_flags_val[0]));
+      communication_flags_count = communication + 1;
+    } else if (communication_flags_count > communication + 1) {
+      append_msg_to_log(messages_path, "communication_flags count (%d) exceeds communication + 1 (%d)", communication_flags_count, communication);
+      goto check_failed;
+    }
+  }
+
   if (srpp->open_tests && srpp->open_tests[0]) {
     if (prepare_parse_open_tests(stderr, srpp->open_tests, &open_tests_val, NULL, &open_tests_count) < 0) {
       append_msg_to_log(messages_path, "failed to parse open_tests = '%s'", srpp->open_tests);
@@ -5919,6 +6241,7 @@ run_tests(
                             cur_test, &tests,
                             far, exe_name, report_path, check_cmd,
                             interactor_cmd, start_env,
+                            communication, communication_flags_count, communication_flags_val,
                             open_tests_count, open_tests_val,
                             test_score_count, test_score_val,
                             expected_free_space,
@@ -6355,6 +6678,7 @@ done:;
   free(vlog_s);
   if (far) full_archive_close(far);
   free_testinfo_vector(&tests);
+  xfree(communication_flags_val);
   xfree(open_tests_val);
   xfree(test_score_val);
   prepare_free_testsets(test_sets_count, test_sets_val);

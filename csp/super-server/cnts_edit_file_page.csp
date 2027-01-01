@@ -58,6 +58,17 @@
         p_str = &phr->ss->contest_stop_cmd_text;
         back_action = SSERV_CMD_CNTS_EDIT_CUR_GLOBAL_PAGE;
         break;
+    case SSERV_CMD_GLOB_EDIT_VIRTUAL_STOP_CMD_PAGE:
+        if (!phr->ss->global) FAIL(SSERV_ERR_CONTEST_NOT_EDITED);
+        file_path1 = phr->ss->global->virtual_stop_cmd;
+        if (!file_path1 || !*file_path1) {
+            xstrdup3(&phr->ss->global->virtual_stop_cmd, "virtual_stop_cmd");
+            file_path1 = phr->ss->global->virtual_stop_cmd;
+        }
+        param_expl = "Virtual contest stop script (user ID as first argument)";
+        p_str = &phr->ss->virtual_stop_cmd_text;
+        back_action = SSERV_CMD_CNTS_EDIT_CUR_GLOBAL_PAGE;
+        break;
     case SSERV_CMD_GLOB_EDIT_STAND_HEADER_FILE_PAGE:
         if (!phr->ss->global) FAIL(SSERV_ERR_CONTEST_NOT_EDITED);
         file_path1 = phr->ss->global->stand_header_file;

@@ -26,6 +26,7 @@
 #include "ejudge/clarlog.h"
 #include "ejudge/fileutl.h"
 #include "ejudge/teamdb.h"
+#include "ejudge/runlog_state.h"
 #include "ejudge/contests.h"
 #include "ejudge/job_packet.h"
 #include "ejudge/archive_paths.h"
@@ -2781,6 +2782,10 @@ serve_run_request(
   if (prob->debug_flags > 0) {
     srpp->debug_flags = prob->debug_flags;
   }
+  srpp->communication = prob->communication;
+  if (prob->communication >= 2) {
+    srpp->communication_flags = xstrdup2(prob->communication_flags);
+  }
   if (prob->exchange_dir && prob->exchange_dir[0]) {
     srpp->exchange_dir = xstrdup(prob->exchange_dir);
   }
@@ -5468,6 +5473,23 @@ serve_invoke_stop_script(serve_state_t state)
   task_Delete(tsk);
 }
 
+void
+serve_invoke_virtual_stop_script(serve_state_t state, int user_id)
+{
+  const unsigned char *cmd = state->global->virtual_stop_cmd;
+  if (!cmd || !cmd[0] || user_id <= 0) return;
+
+  tpTask tsk = task_New();
+  if (!tsk) return;
+  unsigned char user_id_arg[32];
+  snprintf(user_id_arg, sizeof(user_id_arg), "%d", user_id);
+  task_AddArg(tsk, cmd);
+  task_AddArg(tsk, user_id_arg);
+  task_SetPathAsArg0(tsk);
+  if (task_Start(tsk) >= 0) task_Wait(tsk);
+  task_Delete(tsk);
+}
+
 static unsigned char olympiad_rejudgeable_runs[RUN_STATUS_SIZE] =
 {
   [RUN_OK]               = 1,
@@ -6304,6 +6326,13 @@ serve_reset_contest(const struct contest_desc *cnts, serve_state_t state)
   run_set_duration(state->runlog_state,
                    global->contest_time);
   clar_reset(state->clarlog_state);
+  // turn off the upsolving mode
+  state->upsolving_mode = 0;
+  state->upsolving_freeze_standings = 0;
+  state->upsolving_view_source = 0;
+  state->upsolving_view_protocol = 0;
+  state->upsolving_full_protocol = 0;
+  state->upsolving_disable_clars = 0;
 
   /* clear all submissions and clarifications */
   if (global->xml_report_archive_dir && global->xml_report_archive_dir[0])
@@ -6414,6 +6443,21 @@ serve_collect_virtual_stop_events(serve_state_t cs)
   struct run_entry upd_re;
 
   if (!cs->global->is_virtual) return 0;
+
+  if (!run_is_virtual_legacy_mode(cs->runlog_state)) {
+    const struct user_run_header_state *users = &cs->runlog_state->urh;
+    for (i = 1; i < users->size; ++i) {
+      const struct user_run_header_info *user = &users->infos[i];
+      if (user->user_id <= 0 || !user->is_virtual || user->start_time <= 0 || user->stop_time > 0) {
+        continue;
+      }
+      time_t duration = run_get_duration(cs->runlog_state, user->user_id);
+      if (duration > 0) {
+        serve_event_add(cs, user->start_time + duration, SERVE_EVENT_VIRTUAL_STOP, user->user_id, NULL);
+      }
+    }
+    return 0;
+  }
 
   run_get_header(cs->runlog_state, &head);
   if (!head.duration) return 0;
@@ -6543,7 +6587,7 @@ handle_virtual_stop_event(
         serve_state_t cs,
         struct serve_event_queue *p)
 {
-  int trans_runs = -1, nsec = -1, run_id;
+  int nsec = -1, run_id;
   struct timeval precise_time;
 
   /* FIXME: if we're trying to add backlogged virtual stop while
@@ -6553,8 +6597,8 @@ handle_virtual_stop_event(
    */
 
   if (p->time < cs->current_time) {
-    if (trans_runs < 0) trans_runs = serve_count_transient_runs(cs);
-    if (trans_runs > 0) return;
+    if (run_is_virtual_legacy_mode(cs->runlog_state)
+        && serve_count_transient_runs(cs) > 0) return;
     info("inserting backlogged virtual stop event at time %ld", p->time);
     nsec = -1;
   } else {
@@ -6602,6 +6646,7 @@ handle_virtual_stop_event(
   if (run_is_virtual_legacy_mode(cs->runlog_state)) {
     serve_move_files_to_insert_run(cs, run_id);
   }
+  serve_invoke_virtual_stop_script(cs, p->user_id);
   if (cs->global->score_system == SCORE_OLYMPIAD
       && cs->global->is_virtual && cs->global->disable_virtual_auto_judge<= 0) {
     serve_event_add(cs, p->time + 1, SERVE_EVENT_JUDGE_OLYMPIAD, p->user_id, 0);

@@ -310,6 +310,18 @@ prepare_unparse_global(
     unparse_bool(f, "start_on_first_login", global->start_on_first_login);
   if (global->enable_virtual_restart > 0)
     unparse_bool(f, "enable_virtual_restart", global->enable_virtual_restart);
+  if (global->auto_virtual_upsolving > 0)
+    unparse_bool(f, "auto_virtual_upsolving", global->auto_virtual_upsolving);
+  if (global->auto_upsolving_freeze_result != 1)
+    unparse_bool(f, "auto_upsolving_freeze_result", global->auto_upsolving_freeze_result);
+  if (global->auto_upsolving_view_source != 1)
+    unparse_bool(f, "auto_upsolving_view_source", global->auto_upsolving_view_source);
+  if (global->auto_upsolving_view_protocol != 1)
+    unparse_bool(f, "auto_upsolving_view_protocol", global->auto_upsolving_view_protocol);
+  if (global->auto_upsolving_full_protocol > 0)
+    unparse_bool(f, "auto_upsolving_full_protocol", global->auto_upsolving_full_protocol);
+  if (global->auto_upsolving_disable_clars != 1)
+    unparse_bool(f, "auto_upsolving_disable_clars", global->auto_upsolving_disable_clars);
   if (global->preserve_line_numbers > 0)
     unparse_bool(f, "preserve_line_numbers", global->preserve_line_numbers);
   if (global->enable_remote_cache > 0)
@@ -338,6 +350,9 @@ prepare_unparse_global(
   if (global->contest_stop_cmd && global->contest_stop_cmd[0])
     fprintf(f, "contest_stop_cmd = \"%s\"\n",
             CARMOR(global->contest_stop_cmd));
+  if (global->virtual_stop_cmd && global->virtual_stop_cmd[0])
+    fprintf(f, "virtual_stop_cmd = \"%s\"\n",
+            CARMOR(global->virtual_stop_cmd));
   do_str(f, &ab, "description_file", global->description_file);
   fprintf(f, "\n");
 
@@ -1532,6 +1547,16 @@ prepare_unparse_prob(
       fprintf(f, "min_tests_to_accept = %d\n", prob->min_tests_to_accept);
     }
   }
+
+  if ((prob->abstract && prob->communication >= 2) 
+      || (!prob->abstract && prob->communication >= 2)) {
+    fprintf(f, "communication = %d\n", prob->communication);
+
+    if (prob->communication_flags && prob->communication_flags[0]) {
+      fprintf(f, "communication_flags = \"%s\"\n", CARMOR(prob->communication_flags));
+    }
+  }
+
   if (prob->standard_checker)
     fprintf(f, "standard_checker = \"%s\"\n", CARMOR(prob->standard_checker));
   if (prob->check_cmd && prob->check_cmd[0])
@@ -2053,6 +2078,14 @@ prepare_unparse_actual_prob(
     fprintf(f, "token_open_tests = \"%s\"\n", CARMOR(prob->token_open_tests));
   if (prob->tokens && prob->tokens[0])
     fprintf(f, "tokens = \"%s\"\n", CARMOR(prob->tokens));
+
+  if (prob->communication >= 2) {
+    fprintf(f, "communication = %d\n", prob->communication);
+
+    if (prob->communication_flags && prob->communication_flags[0]) {
+      fprintf(f, "communication_flags = \"%s\"\n", CARMOR(prob->communication_flags));
+    }
+  }
 
   if (prob->standard_checker)
     fprintf(f, "standard_checker = \"%s\"\n", CARMOR(prob->standard_checker));

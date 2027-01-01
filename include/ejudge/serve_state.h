@@ -811,6 +811,7 @@ serve_judge_built_in_problem(
 
 void serve_invoke_start_script(serve_state_t state);
 void serve_invoke_stop_script(serve_state_t state);
+void serve_invoke_virtual_stop_script(serve_state_t state, int user_id);
 
 void serve_reset_contest(const struct contest_desc *, serve_state_t state);
 void serve_squeeze_runs(serve_state_t state);
@@ -824,6 +825,8 @@ int serve_event_remove_matching(serve_state_t state, time_t time, int type,
                                 int user_id);
 
 int serve_collect_virtual_stop_events(serve_state_t cs);
+int serve_is_user_upsolving(serve_state_t state, int user_id, time_t current_time);
+int serve_is_user_auto_upsolving(serve_state_t state, int user_id, time_t current_time);
 void serve_handle_events(
         struct contest_extra *extra,
         const struct ejudge_cfg *config,
